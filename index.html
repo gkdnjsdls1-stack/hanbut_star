@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>한붓 별자리</title>
+<meta name="claude:search" content="밤하늘의 별을 손가락으로 이어 별자리를 완성하는 한붓그리기 퍼즐 게임. 무작위 모드, 실제 별자리 30개와 성경 속 별 이야기를 최소 획수로 잇는 모드, 모양 보고 이름 맞히는 별자리 퀴즈, 오늘 밤 보이는 별자리 안내, 날짜별 오늘의 별자리, 30초 연속 도전이 있고, 완성한 별자리가 계절별 별자리 지도에 켜지며 누르면 신화 이야기 카드가 열립니다. 되돌리기, 업적 배지, 별똥별 잡기, 기록 자랑 카드 이미지, 음이 올라가는 효과음과 잔잔한 배경음, 새벽·노을·오로라·은하수 하늘 테마. 짙은 남색 밤하늘과 금빛 별, 폰 세로 화면용.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1030">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한붓 별자리">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE 조용하고 반짝이는 밤 산책 / IDEA 천문 성도(星圖)에 금박으로 선을 긋는 느낌
+   PICTURE 화면 대부분을 차지하는 밤하늘 캔버스 / COLOUR 짙은 남색 + 금빛 + 분홍 경고
+   TYPE Gowun Batang 제목, Gowun Dodum 본문 / LAYOUT 위 정보줄, 가운데 하늘, 아래 버튼 3개 */
+:root{color-scheme:dark;--bg:#0b1030;--bg2:#141b4a;--ink:#eef0ff;--dim:#9aa3d6;--gold:#ffd36b;--pink:#ff7aa2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px 20px 4px}
+h1{font:700 26px/1.1 "Gowun Batang",serif;margin:0;color:var(--gold);letter-spacing:-.5px}
+.sub{font-size:14px;color:var(--dim);margin-top:4px}
+.stat{text-align:right;font-size:14px;color:var(--dim);white-space:nowrap}
+.stat b{display:block;font-size:22px;color:var(--ink);font-weight:400}
+</style>
+<header class="top">
+  <div><h1>한붓 별자리</h1><div class="sub" id="msg">별을 꾹 누르고 선을 따라 이어 보세요</div></div>
+  <div class="stat"><span id="lv">1단계</span><b id="left">0줄 남음</b></div>
+</header>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 16px 0;padding:4px;background:#0e1440;border:1px solid #2c3576;border-radius:14px}
+.tabs button{min-height:40px;font-size:14px;padding:0 2px;line-height:1.15;border:0;border-radius:10px;background:none;color:var(--dim)}
+.tabs button[aria-pressed=true]{background:#232c6e;color:var(--gold)}
+.sky{position:relative;flex:1;touch-action:none}
+.sky canvas{position:absolute;inset:0;width:100%;height:100%}
+.qz{position:absolute;left:12px;right:12px;bottom:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qz[hidden]{display:none}
+.qz button{min-height:50px;border-radius:12px;border:1px solid #3a4590;background:#161d52e6;font-size:15px;padding:4px}
+.qz .ok{background:#245c43;border-color:#7fe0a8}
+.qz .bad{background:#5e2840;border-color:var(--pink)}
+.chip:disabled{opacity:.6}
+button.chip{background:none;cursor:pointer}
+.verse{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;color:#6f78b0;pointer-events:none}
+</style>
+<div class="tabs" role="group" aria-label="모드"><button id="mRand" aria-pressed="true">무작위</button><button id="mReal" aria-pressed="false">진짜</button><button id="mDaily" aria-pressed="false">오늘</button><button id="mTime" aria-pressed="false">30초</button><button id="mQuiz" aria-pressed="false">퀴즈</button></div>
+<main class="sky" id="sky"><canvas id="cv"></canvas><div class="qz" id="quiz" hidden></div><div class="verse">하늘을 우러러 뭇별을 셀 수 있나 보라 · 창 15:5</div></main>
+
+<style>
+.bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px 16px 16px}
+.bar button{min-height:48px;font-size:14px;padding:0 2px;border-radius:14px;border:1px solid #2c3576;background:#161d52}
+.bar button:active{transform:scale(.97)}
+</style>
+<nav class="bar">
+  <button id="hint">✦ 힌트</button>
+  <button id="undo">되돌리기</button>
+  <button id="reset">처음부터</button>
+  <button id="book">도감 <span id="cnt">0</span></button>
+  <button id="snd">음악 켬</button>
+</nav>
+
+<style>
+.ov{position:fixed;inset:0;background:#05081dcc;display:none;place-items:center;padding:20px;z-index:5}
+.ov.on{display:grid}
+.card{width:min(360px,100%);background:linear-gradient(160deg,#1c2563,#0f1543);border:1px solid #3a4590;border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px #0008;max-height:92vh;overflow:auto;animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+.card small{color:var(--dim)}
+.card h2{font:700 34px/1.1 "Gowun Batang",serif;color:var(--gold);margin:8px 0 6px;text-wrap:balance}
+.card p{margin:0 0 18px;color:var(--dim)}
+.card .go{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--gold);color:#1a1440;font-weight:700;font-size:17px}
+.list{max-height:30vh;overflow:auto;text-align:left;margin:0 0 16px;padding:0;list-style:none}
+.list li{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid #2a3270}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;text-align:left}
+.chip{font-size:13px;padding:5px 10px;border-radius:99px;border:1px solid #2f3878;color:#6f78b0}
+.chip.on{border-color:var(--gold);color:var(--gold);background:#ffd36b14}
+.ghost{width:100%;min-height:46px;margin:0 0 10px;border-radius:14px;border:1px solid #3a4590;background:#161d52}
+.simg{width:100%;border-radius:14px;margin:0 0 12px;display:block}
+.list li span{color:var(--dim);font-size:14px;white-space:nowrap}
+</style>
+<div class="ov" id="win"><div class="card">
+  <small>새 별자리 발견</small>
+  <h2 id="wname">소금빵자리</h2>
+  <p id="winfo"></p><p id="wdesc" style="color:var(--ink)"></p>
+  <button class="go" id="next">다음 하늘로</button>
+</div></div>
+<div class="ov" id="bookOv"><div class="card">
+  <small>내가 찾은 별자리</small>
+  <h2>별자리 지도</h2><p id="nowSky" style="margin:0 0 10px;color:var(--ink);text-align:left"></p><p style="margin:0 0 10px">켜진 별자리를 누르면 이야기가 열려요</p>
+  <canvas id="map" style="display:block;width:100%;aspect-ratio:4/5;margin:0 0 12px" aria-label="별자리 지도"></canvas><small id="bcount"></small><div class="chips" id="badges"></div><small>하늘 테마 · 배지를 모으면 열려요</small><div class="chips" id="themes"></div><button class="ghost" id="shareBtn">자랑 카드 만들기</button><ul class="list" id="blist"></ul>
+  <button class="go" id="bclose">닫기</button>
+</div></div>
+
+<div class="ov" id="storyOv"><div class="card">
+  <small id="sinfo"></small>
+  <h2 id="sname"></h2>
+  <p id="sdesc" style="color:var(--ink)"></p>
+  <p id="sstory"></p>
+  <button class="go" id="sclose">닫기</button>
+</div></div>
+<div class="ov" id="shareOv"><div class="card">
+  <small>꾹 눌러서 사진으로 저장하세요</small>
+  <img class="simg" id="simg" alt="한붓 별자리 기록 카드">
+  <button class="ghost" id="copyBtn">기록 글 복사</button>
+  <button class="go" id="shclose">닫기</button>
+</div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),sky=$('sky');
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let level=store.get('hb_level',1),book=store.get('hb_book',[]);
+let mode=store.get('hb_mode','rand'),ridx=store.get('hb_ridx',0),rbest=store.get('hb_rbest',{});
+let daily=store.get('hb_daily',{last:'',streak:0}),tbest=store.get('hb_tbest',0),sndLv=store.get('hb_snd2',store.get('hb_snd',true)?2:0);
+let qBest=store.get('hb_qbest',0),qStreak=0,qAns=null,qLock=false,theme=store.get('hb_theme','night'),amb=null;
+let W=0,H=0,dpr=1,nodes=[],edges=[],used=new Set(),path=[],finger=null,drag=false,hintNode=-1,flash=0,startT=0,won=false;
+let lastTick=0,strokes=0,newStroke=false,cur=null,tEnd=0,tCleared=0,tShown=-1,ac=null,hist=[],sid=0;
+let rperf=store.get('hb_rperf',{}),dmax=store.get('hb_dmax',0),caught=store.get('hb_caught',0),ss=null,mapCells=[];
+const bg=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.3+.3,p:Math.random()*6}));
+const A=['소금빵','칼퇴','겨자씨','붕어빵','출근길','햄스터','주일','감자','낮잠','비둘기','택배','결재','라면','밤톨','양말','우산'];
+const B=['자리','자리','자리','별무리','자리','성단'];
+
+// 진짜 별자리: 모양을 단순화한 별그림(좌표는 대략적인 배치). sp=말씀 속 별
+const REAL=[
+{n:'카시오페이아자리',d:'가을 · 북쪽 하늘. 알파벳 W 모양으로, 북극성을 찾는 길잡이예요.',s:[[0,.2],[.25,.7],[.5,.4],[.75,.8],[1,.3]],e:[[0,1],[1,2],[2,3],[3,4]]},
+{n:'작은개자리',d:'겨울 · 남쪽 하늘. 밝은 별 프로키온과 고메이사, 딱 두 별이에요.',s:[[.2,.7],[.8,.3]],e:[[0,1]]},
+{n:'북쪽왕관자리',d:'봄~여름 · 머리 위. 일곱 별이 반원으로 늘어선 왕관이에요.',s:[[0,.2],[.15,.6],[.35,.88],[.55,.95],[.75,.8],[.9,.55],[1,.2]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]]},
+{n:'북두칠성',d:'봄 · 북쪽 하늘. 큰곰자리의 꼬리와 엉덩이, 국자 모양 일곱 별이에요.',s:[[0,.3],[.18,.18],[.33,.22],[.5,.32],[.53,.65],[.88,.7],[.92,.32]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]]},
+{n:'쌍둥이자리',d:'겨울 · 머리 위. 카스토르와 폴룩스, 나란히 선 두 형제예요.',s:[[.1,.1],[.4,0],[.28,.5],[.2,1],[.62,.42],[.7,.98]],e:[[0,1],[0,2],[2,3],[1,4],[4,5],[2,4]]},
+{n:'큰개자리',d:'겨울 · 남쪽 하늘. 밤하늘에서 가장 밝은 별 시리우스가 있어요.',s:[[.5,.22],[.85,.15],[.45,0],[.5,.62],[.7,.78],[.15,.85],[.35,1]],e:[[0,1],[0,2],[0,3],[3,4],[3,5],[3,6]]},
+{n:'목동자리',d:'봄 · 동쪽 하늘. 주황빛 아크투루스 위로 연 모양이 떠 있어요.',s:[[.5,1],[.72,.62],[.66,.3],[.48,0],[.28,.28],[.32,.64]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]},
+{n:'거문고자리',d:'여름 · 머리 위. 직녀별 베가가 작은 평행사변형을 거느려요.',s:[[.5,0],[.8,.1],[.35,.35],[.62,.42],[.55,.95],[.28,.88]],e:[[0,1],[0,2],[2,3],[3,0],[3,4],[4,5],[5,2]]},
+{n:'백조자리',d:'여름 · 은하수 위. 날개를 편 백조, 북십자라고도 불려요.',s:[[.5,0],[.5,.38],[.5,.68],[.5,1],[.1,.55],[.9,.22]],e:[[0,1],[1,2],[2,3],[1,4],[1,5]]},
+{n:'안드로메다자리',d:'가을 · 머리 위. 근처에 맨눈으로 보이는 안드로메다 은하가 있어요.',s:[[1,.3],[.72,.42],[.48,.56],[0,.62],[.46,.3],[.42,.08]],e:[[0,1],[1,2],[2,3],[2,4],[4,5]]},
+{n:'작은곰자리',d:'일 년 내내 · 북쪽 하늘. 꼬리 끝이 북극성이에요.',s:[[0,.1],[.25,.2],[.45,.35],[.6,.55],[.95,.58],[.9,.88],[.6,.82]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]]},
+{n:'마차부자리',d:'겨울 · 머리 위. 노란 별 카펠라가 있는 오각형이에요.',s:[[.55,0],[.2,.12],[.05,.5],[.4,1],[.88,.75],[.82,.3]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]},
+{n:'독수리자리',d:'여름 · 은하수 옆. 견우별 알타이르가 독수리의 심장이에요.',s:[[.56,.28],[.5,.42],[.44,.56],[.3,.6],[.12,.08],[.2,.98],[.92,.78]],e:[[0,1],[1,2],[1,3],[3,4],[3,5],[2,6]]},
+{n:'페가수스자리',d:'가을 · 남쪽 하늘. 커다란 사각형이 날개 달린 말의 몸통이에요.',s:[[.18,.25],[.68,.18],[.74,.66],[.16,.72],[.88,.85],[1,1],[.92,.02]],e:[[0,1],[1,2],[2,3],[3,0],[2,4],[4,5],[1,6]]},
+{n:'황소자리',d:'겨울 · 남쪽 하늘. 붉은 알데바란이 황소의 눈, V자는 얼굴이에요.',s:[[.42,.56],[.52,.5],[.62,.56],[.56,.4],[.47,.33],[0,.04],[.14,.24],[.86,.76]],e:[[2,1],[1,0],[0,6],[2,3],[3,4],[4,5],[2,7]]},
+{n:'오리온자리',d:'겨울 · 남쪽 하늘. 허리띠 세 별이 나란한 사냥꾼이에요.',s:[[.5,0],[.18,.16],[.78,.2],[.38,.5],[.5,.47],[.62,.44],[.28,.92],[.84,.86]],e:[[0,1],[0,2],[1,3],[2,5],[3,4],[4,5],[3,6],[5,7]]},
+{n:'사자자리',d:'봄 · 남쪽 하늘. 물음표를 뒤집은 낫 모양이 사자의 머리예요.',s:[[.72,.88],[.7,.62],[.64,.42],[.67,.2],[.82,.08],[.92,.24],[0,.62],[.3,.44],[.3,.72]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[2,7],[7,6],[6,8],[8,0]]},
+{n:'헤라클레스자리',d:'여름 · 머리 위. 가운데 사다리꼴(키스톤)이 영웅의 몸통이에요.',s:[[.35,.35],[.65,.3],[.7,.62],[.34,.66],[.08,.08],[.92,.02],[1,.98],[0,.96]],e:[[0,1],[1,2],[2,3],[3,0],[0,4],[1,5],[2,6],[3,7]]},
+{n:'궁수자리',d:'여름 · 남쪽 낮은 하늘. 주전자 모양이고, 은하수 중심이 이쪽이에요.',s:[[.25,.35],[.08,.62],[.3,.76],[.45,.46],[.55,.18],[.66,.5],[.7,.86],[.96,.62]],e:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,3],[5,6],[2,6],[6,7],[5,7]]},
+{n:'전갈자리',d:'여름 · 남쪽 하늘. 붉은 안타레스가 심장, 꼬리 끝은 낚싯바늘처럼 휘어요.',s:[[1,.04],[.95,.2],[.92,.36],[.8,.27],[.68,.34],[.6,.42],[.52,.58],[.48,.75],[.42,.9],[.3,.98],[.15,.95],[.05,.85],[.08,.72],[.16,.68]],e:[[1,0],[1,2],[1,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11],[11,12],[12,13]]},
+{n:'아브라함의 별',sp:1,d:'말씀 속 별 · 창세기 15장. 하나님이 아브라함을 밖으로 데리고 나가 하늘의 별을 세어 보라 하시며, 자손이 그만큼 많아질 거라고 약속하셨어요.',s:[[.5,0],[1,.36],[.81,.95],[.19,.95],[0,.36]],e:[[0,2],[2,4],[4,1],[1,3],[3,0]]},
+{n:'요셉의 꿈',sp:1,d:'말씀 속 별 · 창세기 37장. 요셉은 해와 달과 열한 별이 자기에게 절하는 꿈을 꾸었어요. 가운데 해와 달을 열한 별이 둘러싸요.',s:[...Array.from({length:11},(_,i)=>[.5+.48*Math.cos(i/11*6.283-1.57),.5+.48*Math.sin(i/11*6.283-1.57)]),[.4,.5],[.6,.5]],e:[...Array.from({length:11},(_,i)=>[i,(i+1)%11]),[11,12]]},
+{n:'동방박사의 별',sp:1,d:'말씀 속 별 · 마태복음 2장. 동방에서 본 별이 앞서 가다가 아기 예수님이 계신 곳 위에 멈췄어요.',s:[[.5,.3],[.5,0],[.25,.3],[.75,.3],[.5,.68],[.15,1],[.85,1]],e:[[0,1],[0,2],[0,3],[0,4],[4,5],[4,6],[5,6]]}
+];
+REAL.splice(20,0,
+{n:'케페우스자리',d:'가을 · 북쪽 하늘. 북극성 옆에 오각형 집 모양으로 앉아 있어요.',s:[[.5,0],[.15,.4],[.85,.35],[.2,1],[.8,.95]],e:[[0,1],[0,2],[1,2],[1,3],[2,4],[3,4]]},
+{n:'돌고래자리',d:'여름 · 은하수 동쪽. 작은 마름모 머리에 꼬리가 달렸어요.',s:[[.6,.1],[.85,.25],[.7,.45],[.45,.3],[.4,.75],[.15,1]],e:[[0,1],[1,2],[2,3],[3,0],[2,4],[4,5]]},
+{n:'화살자리',d:'여름 · 독수리자리 위. 깃털 두 개 달린 작은 화살이에요.',s:[[0,.45],[.05,.85],[.5,.58],[1,.3]],e:[[0,2],[1,2],[2,3]]},
+{n:'삼각형자리',d:'가을 · 안드로메다 아래. 별 세 개로 된 작은 세모예요.',s:[[0,.8],[1,.6],[.6,0]],e:[[0,1],[1,2],[2,0]]},
+{n:'양자리',d:'가을 · 남쪽 하늘. 별 네 개가 구부러진 막대처럼 이어져요.',s:[[0,0],[.25,.3],[.75,.55],[.85,.78]],e:[[0,1],[1,2],[2,3]]},
+{n:'게자리',d:'봄 · 남쪽 하늘. 희미한 Y자 모양이고 가운데 벌집성단이 있어요.',s:[[.5,.45],[.45,.18],[.4,0],[.85,1],[.18,.9]],e:[[0,1],[1,2],[0,3],[0,4]]},
+{n:'염소자리',d:'가을 · 남쪽 낮은 하늘. 뒤집힌 배처럼 생긴 삼각형이에요.',s:[[0,.05],[.12,.4],[.4,.95],[.65,.85],[1,.35],[.85,.25],[.5,.3]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0]]},
+{n:'천칭자리',d:'여름 · 남쪽 하늘. 전갈자리 옆에 저울 모양으로 걸려 있어요.',s:[[.5,0],[.15,.4],[.05,1],[.85,.45],[.9,.95]],e:[[0,1],[0,3],[1,3],[1,2],[3,4]]},
+{n:'용자리',d:'여름 · 북쪽 하늘. 북두칠성과 작은곰 사이를 길게 휘감아요.',s:[[.82,.9],[1,.92],[.98,.72],[.8,.7],[.6,.55],[.68,.3],[.42,.12],[.22,.32],[.08,.12],[0,0]],e:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]]},
+{n:'페르세우스자리',d:'가을 · 북동쪽 하늘. 사람 인(人)자처럼 갈라진 영웅이에요.',s:[[.6,0],[.5,.35],[.3,.6],[.1,.9],[.75,.55],[.85,.85],[.55,.75]],e:[[0,1],[1,2],[2,3],[1,4],[4,5],[2,6]]}
+);
+// 별자리 이야기(신화·옛이야기를 짧게 줄인 것)
+const STORY={
+'카시오페이아자리':'딸이 바다 요정보다 예쁘다고 뽐내다 벌을 받은 왕비예요. 의자에 앉은 채 하늘을 돌아서, 철에 따라 거꾸로 매달리기도 한대요.',
+'작은개자리':'사냥꾼 오리온을 따라다니던 작은 사냥개예요. 큰개와 함께 주인을 쫓아 겨울 하늘을 달려요.',
+'북쪽왕관자리':'공주 아리아드네가 결혼식 날 받은 보석 왕관이에요. 디오니소스가 그 왕관을 하늘로 던져 별이 됐다고 해요.',
+'북두칠성':'우리 조상들은 이 일곱 별을 칠성님이라 부르며 수명과 복을 비는 별로 여겼어요. 서양에서는 큰곰의 꼬리로 봐요.',
+'쌍둥이자리':'형 카스토르는 사람, 동생 폴룩스는 신의 아들이었어요. 형이 죽자 동생이 자기 영원한 생명을 나눠 둘이 함께 하늘에 올랐대요.',
+'큰개자리':'오리온의 충직한 사냥개예요. 입에 문 시리우스는 옛 이집트에서 나일강이 넘칠 때를 알려 주던 별이었어요.',
+'목동자리':'큰곰을 뒤쫓는 곰지기예요. 아크투루스라는 이름도 곰을 지키는 사람이라는 뜻이에요.',
+'거문고자리':'음악가 오르페우스의 악기예요. 그 연주에 돌과 나무도 움직였대요. 동양에서는 베가가 견우를 기다리는 직녀예요.',
+'백조자리':'제우스가 백조로 변한 모습이라는 이야기가 있어요. 은하수를 따라 남쪽으로 날아가는 모양이에요.',
+'안드로메다자리':'카시오페이아의 딸이에요. 바다 괴물에게 바쳐지기 직전, 영웅 페르세우스가 나타나 구해 줬어요.',
+'작은곰자리':'꼬리 끝 북극성은 거의 움직이지 않아서, 옛 뱃사람과 나그네가 북쪽을 찾는 기준으로 삼았어요.',
+'마차부자리':'다리가 불편했던 아테네 왕이 네 마리 말이 끄는 전차를 처음 만들었고, 그 공으로 하늘에 올랐대요.',
+'독수리자리':'제우스의 번개를 나르던 독수리예요. 동양에서는 알타이르가 칠월칠석에 직녀를 만나는 견우예요.',
+'페가수스자리':'메두사에게서 태어난 날개 달린 말이에요. 영웅 벨레로폰을 태우고 괴물 키마이라를 물리쳤어요.',
+'황소자리':'제우스가 하얀 황소로 변해 공주 에우로페를 태우고 바다를 건넌 이야기에서 왔어요. 어깨에는 좀생이별(플레이아데스)이 반짝여요.',
+'오리온자리':'세상에 자기보다 센 사냥꾼은 없다고 뽐내다 전갈에게 쏘였어요. 그래서 전갈이 떠오르면 오리온은 서쪽으로 숨는대요.',
+'사자자리':'헤라클레스가 맨손으로 물리친 네메아의 사자예요. 어떤 칼과 화살도 뚫지 못하는 가죽을 가졌대요.',
+'헤라클레스자리':'열두 가지 어려운 일을 모두 해낸 영웅이에요. 하늘에서는 거꾸로 무릎 꿇은 모습으로 그려져요.',
+'궁수자리':'반은 사람, 반은 말인 지혜로운 켄타우로스예요. 화살 끝이 전갈의 심장 안타레스를 겨누고 있어요.',
+'전갈자리':'오리온을 쓰러뜨린 전갈이에요. 둘은 하늘 반대편에 놓여서 한 하늘에 함께 뜨지 않아요.',
+'케페우스자리':'카시오페이아의 남편이자 안드로메다의 아빠인 왕이에요. 가족 별자리가 모두 가을 북쪽 하늘에 모여 있어요.',
+'돌고래자리':'바다의 신 포세이돈이 신부를 찾도록 도와준 돌고래예요. 그 상으로 하늘에 올랐대요.',
+'화살자리':'헤라클레스가 쏜 화살이라는 이야기가 있어요. 하늘 전체에서 세 번째로 작은 별자리예요.',
+'삼각형자리':'옛 그리스 사람들은 이 세모가 나일강 하구의 삼각주를 닮았다고 봤어요.',
+'양자리':'하늘을 나는 황금 양이에요. 그 털가죽이 영웅들이 배를 타고 찾아 나선 황금 양털이에요.',
+'게자리':'헤라클레스가 괴물 히드라와 싸울 때 발을 물었다가 밟힌 게예요. 작지만 하늘에 자리를 얻었어요.',
+'염소자리':'괴물을 피해 강물에 뛰어든 판 신이 허둥대다 위는 염소, 아래는 물고기 모습이 됐대요.',
+'천칭자리':'정의의 여신이 들고 있던 저울이에요. 바로 옆 처녀자리가 그 여신이라고 해요.',
+'용자리':'황금 사과나무를 지키던, 잠들지 않는 용이에요. 북극성 둘레를 길게 감고 있어요.',
+'페르세우스자리':'메두사를 물리치고 돌아가다 안드로메다를 구한 영웅이에요. 손에 든 메두사의 눈은 밝기가 바뀌는 별 알골이에요.'
+};
+REAL.forEach(r=>r.t=STORY[r.n]||'');
+const season=r=>r.sp?'말씀':r.d.startsWith('봄')?'봄':r.d.startsWith('여름')?'여름':r.d.startsWith('겨울')?'겨울':'가을';
+
+const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+const ends=k=>k.split('-').map(Number);
+const P=n=>{const top=mode==='time'?100:24;return{x:28+n.x*(W-56),y:top+n.y*(H-top-36)}};
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function seeded(str){let h=1779033703;for(const c of str){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}return mulberry(h)}
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>ymd(new Date());
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return ymd(d)};
+
+function generate(lv,R){
+  const nN=Math.min(5+Math.floor(lv/2),12),target=Math.min(4+lv,22);
+  for(let tries=0;tries<400;tries++){
+    const ns=[];let g=0;
+    while(ns.length<nN&&g++<2000){const p={x:R(),y:R()};if(ns.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>.2))ns.push(p)}
+    if(ns.length<nN)continue;
+    const ok=(a,b)=>Math.hypot(ns[a].x-ns[b].x,ns[a].y-ns[b].y)<.62&&ns.every((q,i)=>i===a||i===b||segDist(q,ns[a],ns[b])>.075);
+    const es=new Set();let c0=Math.floor(R()*nN);
+    for(let s=0;s<target;s++){
+      const c=ns.map((_,j)=>j).filter(j=>j!==c0&&!es.has(key(c0,j))&&ok(c0,j));
+      if(!c.length)break;const nx=c[Math.floor(R()*c.length)];es.add(key(c0,nx));c0=nx;
+    }
+    if(es.size<Math.max(3,Math.ceil(target*.8)))continue;
+    const usedN=[...new Set([...es].flatMap(ends))];
+    if(usedN.length<Math.min(4,nN))continue;
+    const map={};usedN.forEach((o,i)=>map[o]=i);
+    nodes=usedN.map(o=>ns[o]);
+    edges=[...es].map(k=>{const[a,b]=ends(k);return key(map[a],map[b])});
+    return;
+  }
+}
+function fit(pts,w,h,pad){
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),mx=Math.min(...xs),my=Math.min(...ys);
+  const bw=Math.max(...xs)-mx||.01,bh=Math.max(...ys)-my||.01,sc=Math.min((w-2*pad)/bw,(h-2*pad)/bh);
+  return pts.map(([x,y])=>({x:w/2+(x-mx-bw/2)*sc,y:h/2+(y-my-bh/2)*sc}));
+}
+function loadReal(){loadShape(REAL[ridx%REAL.length])}
+function loadShape(r){cur=r;
+  const pw=W-56,ph=H-60,ph2=mode==='quiz'?ph*.6:ph,f=fit(cur.s,pw,ph2,Math.min(pw,ph2)*.06);
+  nodes=f.map(p=>({x:p.x/pw,y:p.y/ph}));
+  edges=cur.e.map(([a,b])=>key(a,b));
+}
+function minStrokes(){return minOf(nodes.length,edges)}
+function minOf(nn,edges){
+  const deg=Array.from({length:nn},(_,i)=>edges.filter(k=>ends(k).includes(i)).length),seen=new Set();let m=0;
+  deg.forEach((_,i)=>{if(seen.has(i)||!deg[i])return;let st=[i],odd=0;seen.add(i);
+    while(st.length){const v=st.pop();if(deg[v]%2)odd++;edges.forEach(k=>{const[a,b]=ends(k);const o=a===v?b:b===v?a:-1;if(o>=0&&!seen.has(o)){seen.add(o);st.push(o)}})}
+    m+=Math.max(1,odd/2)});
+  return m;
+}
+function newLevel(){
+  used=new Set();path=[];hintNode=-1;won=false;startT=0;strokes=0;newStroke=false;hist=[];$('quiz').hidden=mode!=='quiz';
+  if(mode==='real'){loadReal();$('lv').textContent=`진짜 ${ridx%REAL.length+1}/${REAL.length}`;say((cur.sp?'말씀 속 별 · ':cur.d.split('.')[0]+' · ')+'손을 떼도 다른 별에서 새로 시작해요')}
+  else if(mode==='daily'){generate(9,seeded(today()));const t=new Date();$('lv').textContent=`오늘 ${t.getMonth()+1}/${t.getDate()}`;
+    say(daily.last===today()?`오늘은 완료! 연속 ${daily.streak}일 · 다시 풀어도 돼요`:`하루 한 판 · 지금 연속 ${daily.last===yesterday()?daily.streak:0}일`)}
+  else if(mode==='time'){generate(2+Math.min(tCleared,7),Math.random);$('lv').textContent=tEnd?'':'30초';say(tEnd?`${tCleared}판째 완성! 계속`:`별을 누르는 순간 30초 시작 · 최고 ${tbest}판`)}
+  else if(mode==='quiz'){quizNext()}
+  else{generate(level,Math.random);$('lv').textContent=level+'단계';say('별을 꾹 누르고 선을 따라 이어 보세요')}
+  upd();
+}
+function setMode(m){mode=m;store.set('hb_mode',m);tEnd=0;tCleared=0;tShown=-1;
+  for(const[id,v]of[['mRand','rand'],['mReal','real'],['mDaily','daily'],['mTime','time'],['mQuiz','quiz']])$(id).setAttribute('aria-pressed',m===v);
+  $('win').classList.remove('on');newLevel()}
+function upd(){$('left').textContent=(edges.length-used.size)+'줄 남음'+(mode==='real'&&strokes?` · ${strokes}획`:'');$('cnt').textContent=book.length+Object.keys(rbest).length}
+function say(t){$('msg').textContent=t}
+function nearNode(x,y,r){let best=-1,bd=r;nodes.forEach((n,i)=>{const p=P(n),d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=i}});return best}
+const remaining=i=>edges.filter(k=>!used.has(k)&&ends(k).includes(i)).length;
+
+// 소리: 선을 이을 때마다 5음계가 한 칸씩 올라가요
+const SC=[523.25,587.33,659.25,783.99,880];
+function tone(i,len=.2,when=0,vol=.18){if(!sndLv)return;try{
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  const f=SC[i%5]*2**Math.min(Math.floor(i/5),2)/2,t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();
+  o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.05)}catch(e){}}
+function fanfare(){[0,2,4,5,7,9].forEach((n,i)=>tone(n,.35,i*.09))}
+
+function resize(){const r=sky.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if((mode==='real'||mode==='quiz')&&cur&&W)loadShape(cur)}
+const ro=new ResizeObserver(resize);ro.observe(sky);
+
+function draw(t){
+  if(mode==='time'&&tEnd&&!won){const s=Math.max(0,Math.ceil((tEnd-Date.now())/1000));
+    if(s!==tShown){tShown=s;$('lv').textContent=`남은 ${s}초 · ${tCleared}판`}
+    if(s<=0)timeUp()}
+  ctx.clearRect(0,0,W,H);
+  drawTheme(t);
+  for(const s of bg){ctx.globalAlpha=.35+.35*Math.sin(t/900+s.p);ctx.fillStyle='#cfd6ff';ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,7);ctx.fill()}
+  ctx.globalAlpha=1;ctx.lineCap='round';
+  for(const k of edges){const[a,b]=ends(k),p=P(nodes[a]),q=P(nodes[b]);
+    if(used.has(k)){ctx.setLineDash([]);ctx.strokeStyle=won?`hsl(${45+20*Math.sin(t/300)},100%,72%)`:'#ffd36b';ctx.lineWidth=4;ctx.shadowColor='#ffcf5a';ctx.shadowBlur=14}
+    else{ctx.setLineDash([4,8]);ctx.strokeStyle='#7f8ad1';ctx.lineWidth=2;ctx.shadowBlur=0}
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()}
+  ctx.setLineDash([]);ctx.shadowBlur=0;
+  if(drag&&finger&&path.length){const p=P(nodes[path[path.length-1]]);ctx.strokeStyle=flash>t?'#ff7aa2':'#ffe7a8';ctx.globalAlpha=.6;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(finger.x,finger.y);ctx.stroke();ctx.globalAlpha=1}
+  const last=path[path.length-1];
+  nodes.forEach((n,i)=>{const p=P(n),rem=remaining(i),isLast=i===last,isHint=i===hintNode;
+    const r=(isLast?11:8)+(won?2*Math.sin(t/200+i):0);
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*3);g.addColorStop(0,rem||won?'#fff6d6aa':'#9aa3d655');g.addColorStop(1,'#0000');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r*3,0,7);ctx.fill();
+    ctx.fillStyle=rem||won?'#fff3c4':'#8b93c9';ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fill();
+    if(isLast&&!won){ctx.strokeStyle='#ffd36b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,r+7+2*Math.sin(t/180),0,7);ctx.stroke()}
+    if(isHint){ctx.strokeStyle='#ff7aa2';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(p.x,p.y,r+12+4*Math.sin(t/150),0,7);ctx.stroke()}
+  });
+  // 별똥별: 가끔 하늘을 가로질러요. 손가락으로 잡을 수 있어요
+  if(!ss&&!won&&Math.random()<1/900&&W){const fromL=Math.random()<.5;ss={x:fromL?-20:W+20,y:Math.random()*H*.5,vx:(fromL?1:-1)*(3+Math.random()*2),vy:1.2+Math.random(),life:0}}
+  if(ss){ss.x+=ss.vx;ss.y+=ss.vy;ss.life++;
+    const gr=ctx.createLinearGradient(ss.x,ss.y,ss.x-ss.vx*18,ss.y-ss.vy*18);gr.addColorStop(0,'#fffbe8');gr.addColorStop(1,'#fffbe800');
+    ctx.strokeStyle=gr;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ss.x,ss.y);ctx.lineTo(ss.x-ss.vx*18,ss.y-ss.vy*18);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ss.x,ss.y,3,0,7);ctx.fill();
+    if(ss.x<-60||ss.x>W+60||ss.y>H+40)ss=null}
+  // 30초 도전 타이머: 위쪽 큰 숫자 + 줄어드는 막대, 10초부터 분홍, 5초부터 깜빡임과 째깍 소리
+  if(mode==='time'){
+    const left=tEnd>0?Math.max(0,(tEnd-Date.now())/1000):tEnd<0?0:30,fr=left/30,warn=left<=10,blink=left<=5&&left>0&&Math.floor(t/250)%2;
+    ctx.fillStyle='#ffffff18';ctx.fillRect(14,10,W-28,12);
+    ctx.fillStyle=warn?'#ff7aa2':'#ffd36b';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.fillRect(14,10,(W-28)*fr,12);ctx.shadowBlur=0;
+    ctx.textAlign='center';ctx.font=`700 ${warn?64:52}px "Gowun Batang",serif`;
+    ctx.globalAlpha=blink?.45:tEnd>0?.9:.5;ctx.fillStyle=warn?'#ff7aa2':'#ffe7a8';
+    ctx.fillText(tEnd>0?Math.ceil(left):tEnd<0?'0':'30',W/2,warn?82:72);ctx.globalAlpha=1;
+    const sec=Math.ceil(left);if(tEnd>0&&sec<=5&&sec>0&&sec!==lastTick){lastTick=sec;tone(sec===1?9:2,.08,0,.12);navigator.vibrate?.(15)}
+  }
+  if(won&&mode==='real'&&cur){ctx.font='700 22px "Gowun Batang",serif';ctx.textAlign='center';ctx.fillStyle='#ffd36b';ctx.fillText(cur.n,W/2,H-34)}
+  requestAnimationFrame(draw);
+}
+
+function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+cv.addEventListener('pointerdown',e=>{if(sndLv===2&&!amb)ambient(true);if(won)return;try{ac&&ac.resume()}catch(x){}
+  const p=pt(e);
+  if(ss&&Math.hypot(ss.x-p.x,ss.y-p.y)<44){caught++;store.set('hb_caught',caught);ss=null;[7,9,12].forEach((n,j)=>tone(n,.25,j*.07));navigator.vibrate?.(30);say(`별똥별을 잡았어요! 지금까지 ${caught}개 · 소원 하나 빌어 보세요`);return}
+  const i=nearNode(p.x,p.y,34);if(i<0)return;
+  const last=path[path.length-1];
+  if(path.length&&i!==last){
+    if(mode!=='real'){say('마지막으로 멈춘 별(금빛 테두리)에서 이어 가요');flash=performance.now()+300;return}
+    if(!remaining(i)){say('그 별은 이미 다 이었어요');return}
+    path=[i];newStroke=true;
+  }
+  if(!path.length){path=[i];newStroke=true;startT=startT||Date.now()}
+  if(mode==='time'&&!tEnd)tEnd=Date.now()+30000;
+  drag=true;finger=p;hintNode=-1;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;finger=pt(e);
+  const i=nearNode(finger.x,finger.y,24),last=path[path.length-1];
+  if(i<0||i===last)return;const k=key(last,i);
+  if(!edges.includes(k))return;
+  if(used.has(k)){if(flash<performance.now()){flash=performance.now()+300;say('이미 지나간 선이에요')}return}
+  if(newStroke){sid++;newStroke=false}
+  hist.push({k,from:last,to:i,sid});strokes=new Set(hist.map(h=>h.sid)).size;
+  used.add(k);path.push(i);tone(used.size-1);upd();navigator.vibrate?.(12);
+  if(used.size===edges.length)finish();
+  else if(!remaining(i))say(mode==='real'?'여기는 끝! 남은 선이 있는 별을 눌러 새 획을 시작해요':'여기서 더 갈 길이 없어요. 처음부터 다시?');
+  else say('좋아요, 계속!')});
+const up=()=>{drag=false;finger=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+function showWin(name,info,desc,btn){setTimeout(()=>{$('wname').textContent=name;$('winfo').textContent=info;$('wdesc').textContent=desc;$('next').textContent=btn;$('win').classList.add('on')},900)}
+function finish(){won=true;drag=false;navigator.vibrate?.([20,40,20]);
+  const sec=Math.max(1,Math.round((Date.now()-startT)/1000));
+  if(mode==='time'){tCleared++;tone(9,.3);say(`${tCleared}판 완성!`);setTimeout(()=>{if(tEnd>0&&Date.now()<tEnd)newLevel();else if(tEnd>0)timeUp()},450);return}
+  fanfare();
+  if(mode==='real'){
+    const name=cur.n,m=minStrokes(),st=strokes<=m?'★★★':strokes<=m+1?'★★☆':'★☆☆';
+    if(!rbest[name]||strokes<rbest[name])rbest[name]=strokes;store.set('hb_rbest',rbest);
+    if(strokes<=m){rperf[name]=1;store.set('hb_rperf',rperf)}
+    ridx++;store.set('hb_ridx',ridx);
+    showWin(name,`${strokes}획 (최소 ${m}획) ${st} · ${sec}초`,cur.d+(cur.t?' '+cur.t:''),'다음 별자리로');
+  }else if(mode==='daily'){
+    const td=today();if(daily.last!==td){daily={last:td,streak:daily.last===yesterday()?daily.streak+1:1};store.set('hb_daily',daily);if(daily.streak>dmax){dmax=daily.streak;store.set('hb_dmax',dmax)}}
+    const R=seeded(td+'n'),name=A[Math.floor(R()*A.length)]+B[Math.floor(R()*B.length)];
+    showWin(name,`오늘의 별자리 · 연속 ${daily.streak}일 · ${sec}초`,'날짜마다 정해진 판이에요. 내일 또 새 별자리가 떠요.','한 번 더 풀기');
+  }else{
+    const name=A[Math.floor(Math.random()*A.length)]+B[Math.floor(Math.random()*B.length)];
+    book.unshift({name,stars:nodes.length,lines:edges.length,lv:level,sec});store.set('hb_book',book);
+    level++;store.set('hb_level',level);
+    showWin(name,`별 ${nodes.length}개 · 선 ${edges.length}줄 · ${sec}초`,'','다음 하늘로');
+  }
+  upd();say('완성!');
+}
+function timeUp(){won=true;drag=false;const n=tCleared,isBest=n>tbest;if(isBest){tbest=n;store.set('hb_tbest',n)}
+  if(n)fanfare();$('lv').textContent='시간 끝';say('시간 끝!');
+  showWin(`${n}판 완성`,isBest&&n?'새 최고 기록!':`최고 기록 ${tbest}판`,'첫 별을 누르는 순간 30초가 흘러요. 갈수록 별자리가 커져요.','다시 도전');
+  tEnd=-1}
+
+$('next').onclick=()=>{$('win').classList.remove('on');if(mode==='time'){tEnd=0;tCleared=0;tShown=-1}newLevel()};
+for(const[id,v]of[['mRand','rand'],['mReal','real'],['mDaily','daily'],['mTime','time'],['mQuiz','quiz']])$(id).onclick=()=>setMode(v);
+$('undo').onclick=()=>{if(won||!hist.length){say('되돌릴 선이 없어요');return}
+  const h=hist.pop();used.delete(h.k);const pv=hist[hist.length-1];
+  if(mode!=='real'&&!hist.length)path=[];else path=[h.from];
+  newStroke=!(pv&&pv.to===h.from&&pv.sid===h.sid)&&!(mode!=='real'&&hist.length);
+  if(!newStroke&&pv)sid=pv.sid;
+  strokes=new Set(hist.map(x=>x.sid)).size;tone(Math.max(0,hist.length-1),.12);upd();say('한 줄 되돌렸어요')};
+$('reset').onclick=()=>{if(won)return;used=new Set();path=[];hintNode=-1;strokes=0;newStroke=false;hist=[];upd();say('처음부터 다시! 어느 별에서 시작할까요')};
+const SNDL=['소리 끔','효과음','음악 켬'];
+$('snd').onclick=()=>{sndLv=(sndLv+2)%3;store.set('hb_snd2',sndLv);$('snd').textContent=SNDL[sndLv];ambient(sndLv===2);if(sndLv)tone(4);say(['소리를 껐어요','효과음만 나와요','잔잔한 배경음과 효과음이 함께 나와요'][sndLv])};
+$('snd').textContent=SNDL[sndLv];
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ambient(false);else if(sndLv===2&&ac)ambient(true)});
+$('hint').onclick=()=>{if(won)return;
+  const deg=i=>edges.filter(k=>!used.has(k)&&ends(k).includes(i)).length;
+  const live=nodes.map((_,i)=>i).filter(i=>deg(i)>0),odd=live.filter(i=>deg(i)%2);
+  if(mode==='real'){hintNode=(odd[0]??live[0]);say('분홍 별에서 획을 시작하면 획수를 아낄 수 있어요');return}
+  if(path.length)say('막혔다면 「처음부터」를 누르고 분홍 별에서 시작해 보세요');
+  const o0=nodes.map((_,i)=>i).filter(i=>edges.filter(k=>ends(k).includes(i)).length%2);
+  hintNode=o0.length?o0[0]:0;if(!path.length)say(o0.length?'분홍 별에서 시작하면 풀 수 있어요':'어느 별에서 시작해도 돼요')};
+
+// 별자리 지도: 계절마다 한 줄(5칸씩) + 말씀 속 별
+const ROWS=['봄','여름','가을','겨울','말씀'],COLS=5,CH=54,TH=24;
+function mapHeight(){return ROWS.reduce((h,s)=>h+TH+Math.ceil(REAL.filter(r=>season(r)===s).length/COLS)*CH+8,0)}
+function paintMap(c,ox,oy){
+  const cells=[];let y=oy;
+  for(const s of ROWS){const list=REAL.filter(r=>season(r)===s),rows=Math.ceil(list.length/COLS),h=TH+rows*CH+4,got=list.filter(r=>rbest[r.n]).length;
+    c.fillStyle='#0c1240';c.beginPath();c.roundRect?c.roundRect(ox+2,y,316,h,12):c.rect(ox+2,y,316,h);c.fill();
+    c.fillStyle=got===list.length?'#ffd36b':'#9aa3d6';c.font='13px "Gowun Dodum",sans-serif';c.textAlign='left';
+    c.fillText(`${s==='말씀'?'말씀 속 별':s+' 하늘'} ${got}/${list.length}`,ox+12,y+17);
+    const cw=304/COLS;
+    list.forEach((r,i)=>{const cx=ox+8+(i%COLS)*cw,cy=y+TH+Math.floor(i/COLS)*CH,on=!!rbest[r.n];
+      cells.push({r,x:cx,y:cy,w:cw,h:CH});
+      const f=fit(r.s,cw,CH,7).map(p=>({x:p.x+cx,y:p.y+cy}));
+      if(on){c.strokeStyle=rperf[r.n]?'#ffe08a':'#e0b24e';c.lineWidth=1.4;c.shadowColor='#ffcf5a';c.shadowBlur=6;
+        r.e.forEach(([a,b])=>{c.beginPath();c.moveTo(f[a].x,f[a].y);c.lineTo(f[b].x,f[b].y);c.stroke()});c.shadowBlur=0}
+      c.fillStyle=on?'#fff3c4':'#4c5590';f.forEach(p=>{c.beginPath();c.arc(p.x,p.y,on?1.9:1.4,0,7);c.fill()})});
+    y+=h+4}
+  return cells;
+}
+function drawMap(){
+  const m=$('map'),c=m.getContext('2d'),cw=m.clientWidth||320,k=cw/320,mh=mapHeight();
+  m.style.aspectRatio=`320/${mh}`;m.width=cw*dpr;m.height=cw*mh/320*dpr;c.setTransform(dpr*k,0,0,dpr*k,0,0);c.clearRect(0,0,320,mh);
+  mapCells=paintMap(c,0,0);
+}
+$('map').addEventListener('click',e=>{const r=$('map').getBoundingClientRect(),k=320/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  const hit=mapCells.find(q=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h);if(hit)openStory(hit.r)});
+function openStory(r){const on=!!rbest[r.n];
+  $('sname').textContent=on?r.n:'아직 못 찾은 별자리';
+  $('sinfo').textContent=on?`최고 ${rbest[r.n]}획 (최소 ${minOf(r.s.length,r.e.map(([a,b])=>key(a,b)))}획)${rperf[r.n]?' ★★★':''}`:`${r.sp?'말씀 속 별':season(r)+' 하늘'} · 별 ${r.s.length}개`;
+  $('sdesc').textContent=on?r.d:'「진짜 별자리」 모드에서 이 별자리를 이으면 이야기가 열려요.';
+  $('sstory').textContent=on?r.t:'';
+  $('storyOv').classList.add('on')}
+$('sclose').onclick=()=>$('storyOv').classList.remove('on');
+
+// 업적 배지
+function badges(){const nReal=Object.keys(rbest).length,nPerf=Object.keys(rperf).length,nSp=REAL.filter(r=>r.sp&&rbest[r.n]).length;
+  return[
+   ['첫 별자리',book.length+nReal>=1],['별자리 수집가 (진짜 10개)',nReal>=10],[`온 하늘 완주 (${REAL.length}개)`,nReal>=REAL.length],
+   ['별 세 개 장인 (★★★ 10개)',nPerf>=10],['말씀 속 별 3개',nSp>=3],['오늘의 별 3일 연속',dmax>=3],['오늘의 별 7일 연속',dmax>=7],
+   ['30초에 5판',tbest>=5],['30초에 10판',tbest>=10],['무작위 20단계',level>20],['별똥별 잡기',caught>=1],['별똥별 10개',caught>=10],['퀴즈 10연속',qBest>=10]]}
+function statsText(){return[`진짜 별자리 ${Object.keys(rbest).length}/${REAL.length} · ★★★ ${Object.keys(rperf).length}개`,
+  `오늘의 별 최고 ${dmax}일 연속 · 30초 최고 ${tbest}판`,`무작위 ${level}단계 · 별똥별 ${caught}개`]}
+$('book').onclick=()=>{const l=$('blist');l.innerHTML='';
+  const add=(a,b)=>{const li=document.createElement('li'),s=document.createElement('span');li.textContent=a;s.textContent=b;li.append(s);l.append(li)};
+  statsText().forEach(t=>add(t,''));
+  REAL.forEach(r=>{if(rbest[r.n])add('★ '+r.n,`최고 ${rbest[r.n]}획`)});
+  book.slice(0,50).forEach(b=>add(b.name,`${b.lv}단계 · 선 ${b.lines} · ${b.sec}초`));
+  const bd=$('badges');bd.innerHTML='';const bs=badges();
+  bs.forEach(([t,on])=>{const s=document.createElement('span');s.className='chip'+(on?' on':'');s.textContent=t;bd.append(s)});
+  $('bcount').textContent=`배지 ${bs.filter(b=>b[1]).length}/${bs.length}`;
+  $('nowSky').textContent=nowSky();renderThemes();
+  $('bookOv').classList.add('on');requestAnimationFrame(drawMap)};
+$('bclose').onclick=()=>$('bookOv').classList.remove('on');
+
+// 자랑 카드: 지도+기록을 세로 이미지 한 장으로
+$('shareBtn').onclick=()=>{
+  const mh=mapHeight(),sc=2.7,Wd=1080,Hd=Math.round(420+mh*sc+120),c2=document.createElement('canvas');c2.width=Wd;c2.height=Hd;const c=c2.getContext('2d');
+  const g=c.createLinearGradient(0,0,0,Hd);g.addColorStop(0,'#1a2260');g.addColorStop(1,'#080c26');c.fillStyle=g;c.fillRect(0,0,Wd,Hd);
+  for(let i=0;i<220;i++){c.globalAlpha=Math.random()*.6+.2;c.fillStyle='#cfd6ff';c.beginPath();c.arc(Math.random()*Wd,Math.random()*Hd,Math.random()*2+.5,0,7);c.fill()}
+  c.globalAlpha=1;c.textAlign='center';c.fillStyle='#ffd36b';c.font='700 92px "Gowun Batang",serif';c.fillText('한붓 별자리',Wd/2,150);
+  c.fillStyle='#eef0ff';c.font='40px "Gowun Dodum",sans-serif';statsText().forEach((t,i)=>c.fillText(t,Wd/2,240+i*56));
+  c.save();c.translate((Wd-320*sc)/2,420);c.scale(sc,sc);paintMap(c,0,0);c.restore();
+  c.fillStyle='#9aa3d6';c.font='34px "Gowun Dodum",sans-serif';const t=new Date();c.fillText(`${t.getFullYear()}.${t.getMonth()+1}.${t.getDate()} · 배지 ${badges().filter(b=>b[1]).length}개`,Wd/2,Hd-56);
+  $('simg').src=c2.toDataURL('image/png');$('shareOv').classList.add('on')};
+$('copyBtn').onclick=async()=>{const txt=`✦ 한붓 별자리\n${statsText().join('\n')}`;
+  try{await navigator.clipboard.writeText(txt);$('copyBtn').textContent='복사했어요'}catch(e){$('copyBtn').textContent='복사가 막혔어요'}
+  setTimeout(()=>$('copyBtn').textContent='기록 글 복사',1500)};
+$('shclose').onclick=()=>$('shareOv').classList.remove('on');
+
+resize();setMode(['rand','real','daily','time','quiz'].includes(mode)?mode:'rand');requestAnimationFrame(draw);
+
+// ── 별자리 퀴즈: 모양만 보고 이름 맞히기
+function quizNext(){
+  let pool=REAL.filter(r=>rbest[r.n]);const own=pool.length>=4;if(!own)pool=REAL;
+  let r;do{r=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&r===qAns);
+  qAns=r;loadShape(r);used=new Set(edges);won=true;
+  const others=REAL.filter(x=>x!==r).sort(()=>Math.random()-.5).slice(0,3),opts=[r,...others].sort(()=>Math.random()-.5);
+  const box=$('quiz');box.innerHTML='';
+  opts.forEach(o=>{const b=document.createElement('button');b.textContent=o.n;b.onclick=()=>answer(b,o);box.append(b)});
+  $('lv').textContent=`퀴즈 ${qStreak}연속`;
+  say(own?`완성한 별자리 중에서 나와요 · 최고 ${qBest}연속`:'모양을 보고 이름을 골라요 · 진짜 별자리를 4개 이상 깨면 그걸로만 나와요');upd();
+}
+function answer(btn,o){if(qLock)return;qLock=true;const ok=o===qAns;
+  [...$('quiz').children].forEach(b=>{if(b.textContent===qAns.n)b.className='ok'});if(!ok)btn.className='bad';
+  if(ok){qStreak++;if(qStreak>qBest){qBest=qStreak;store.set('hb_qbest',qBest)}[0,4,7].forEach((n,i)=>tone(n,.25,i*.07));say(`정답! ${qAns.d.split('.')[0]}`)}
+  else{qStreak=0;tone(1,.3);navigator.vibrate?.(60);say(`아쉬워요, ${qAns.n}였어요`)}
+  $('lv').textContent=`퀴즈 ${qStreak}연속`;
+  setTimeout(()=>{qLock=false;if(mode==='quiz')quizNext()},1200)}
+
+// ── 지금 하늘: 오늘 밤 잘 보이는 별자리(대략, 한국 기준)
+function nowSky(){const d=new Date();let h=d.getHours(),day=h>=7&&h<18;if(day)h=21;if(h<12)h+=24;
+  const em=((d.getMonth()+(h-21)/2)%12+12)%12,m=Math.round(em)%12;
+  const s=[11,0,1].includes(m)?'겨울':m<=4?'봄':m<=7?'여름':'가을';
+  const N=['북두칠성','카시오페이아자리','작은곰자리'];
+  const list=REAL.filter(r=>!r.sp&&season(r)===s&&!N.includes(r.n)).map(r=>r.n.replace('자리','')+(rbest[r.n]?'✓':''));
+  return `${day?'오늘 밤 9시쯤':'지금'} 하늘에는 ${s} 별자리가 잘 보여요: ${list.join(', ')}. 북쪽에는 북두칠성·카시오페이아·작은곰이 거의 늘 떠 있어요.`}
+
+// ── 잔잔한 배경음: 낮은 화음이 천천히 숨 쉬고, 가끔 높은 별소리가 반짝여요
+function ambient(on){try{
+  if(on&&!amb){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume();
+    const master=ac.createGain();master.gain.setValueAtTime(0,ac.currentTime);master.gain.linearRampToValueAtTime(.05,ac.currentTime+3);master.connect(ac.destination);
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=650;lp.connect(master);
+    const oscs=[130.81,196,261.63,329.63].map((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
+      o.type='sine';o.frequency.value=f;o.detune.value=i%2?6:-6;g.gain.value=.22;l.frequency.value=.05+i*.03;lg.gain.value=.14;
+      l.connect(lg).connect(g.gain);o.connect(g).connect(lp);o.start();l.start();return[o,l]});
+    amb={master,oscs,timer:0};
+    const tw=()=>{if(!amb)return;tone(5+Math.floor(Math.random()*5),1.4,0,.04);amb.timer=setTimeout(tw,2500+Math.random()*4500)};amb.timer=setTimeout(tw,2500)}
+  else if(!on&&amb){const a=amb;amb=null;clearTimeout(a.timer);a.master.gain.linearRampToValueAtTime(0,ac.currentTime+.8);setTimeout(()=>a.oscs.flat().forEach(o=>{try{o.stop()}catch(e){}}),900)}
+}catch(e){}}
+
+// ── 하늘 테마: 배지를 모으면 하나씩 열려요
+const THEMES=[['night','밤',0,'radial-gradient(120% 80% at 50% 0%,#141b4a,#0b1030 70%)'],['dawn','새벽',2,'linear-gradient(#0d1440 0%,#33296a 55%,#b56a8a 100%)'],['sunset','노을',4,'linear-gradient(#170f3c 0%,#5e2c5c 50%,#d98248 100%)'],['aurora','오로라',6,'linear-gradient(#030a1c,#091a30 70%,#0e2a2a)'],['milky','은하수',8,'radial-gradient(120% 80% at 50% 0%,#151538,#07081a 70%)']];
+const mw=Array.from({length:360},()=>{const u=Math.random(),g=(Math.random()+Math.random()+Math.random()-1.5)*.12;return{u,g,r:Math.random()*1.1+.2,p:Math.random()*6}});
+function applyTheme(){const th=THEMES.find(x=>x[0]===theme)||THEMES[0];document.body.style.background=th[3]}
+function renderThemes(){const box=$('themes');box.innerHTML='';const n=badges().filter(b=>b[1]).length;
+  THEMES.forEach(([id,name,need])=>{const b=document.createElement('button'),open=n>=need;b.className='chip'+(theme===id?' on':'');
+    b.textContent=open?name:`${name} · 배지 ${need}개`;b.disabled=!open;b.onclick=()=>{theme=id;store.set('hb_theme',id);applyTheme();renderThemes()};box.append(b)})}
+function drawTheme(t){
+  if(theme==='aurora'){ctx.save();ctx.globalCompositeOperation='lighter';
+    [['#3dffa8',.16],['#36d6ff',.18],['#a36bff',.22]].forEach(([c,y],b)=>{ctx.strokeStyle=c;ctx.globalAlpha=.09;ctx.lineWidth=46-b*8;ctx.shadowColor=c;ctx.shadowBlur=30;ctx.beginPath();
+      for(let x=-20;x<=W+20;x+=16){const yy=H*y+Math.sin(x/W*5+t/2400+b*1.7)*22+Math.sin(x/W*11-t/1700)*8;x<0?ctx.moveTo(x,yy):ctx.lineTo(x,yy)}ctx.stroke()});
+    ctx.restore()}
+  if(theme==='milky'){ctx.save();const x0=0,y0=H*.85,x1=W,y1=H*.1;
+    const gr=ctx.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.5,'#c9b8ff22');gr.addColorStop(1,'#ffffff00');
+    ctx.strokeStyle=gr;ctx.lineWidth=Math.min(W,H)*.3;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+    const nx=-(y1-y0),ny=x1-x0,nl=Math.hypot(nx,ny);
+    for(const s of mw){ctx.globalAlpha=.3+.3*Math.sin(t/800+s.p);ctx.fillStyle='#e8e2ff';ctx.beginPath();ctx.arc(x0+(x1-x0)*s.u+nx/nl*s.g*H,y0+(y1-y0)*s.u+ny/nl*s.g*H,s.r,0,7);ctx.fill()}
+    ctx.restore()}
+}
+applyTheme();
+}
+</script>
+<script>
+// 홈 화면 앱: 오프라인 저장 등록 (실패해도 게임은 그대로 돌아가요)
+if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(e=>console.log('sw 등록 실패',e))})}
+</script>
+</body>
+</html>
